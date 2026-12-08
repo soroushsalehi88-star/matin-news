@@ -1,0 +1,30 @@
+name: haghgoo news
+on:
+  schedule:
+    - cron: "47 * * * *"   # every hour (matin-news runs at :17)
+  workflow_dispatch:
+  push:
+    paths:
+      - "haghgoo-news/fetch_news.py"
+      - ".github/workflows/haghgoo-news.yml"
+permissions:
+  contents: write
+concurrency: haghgoo-news
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haghgoo-news
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python fetch_news.py
+      - name: commit news.json if changed
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add news.json
+          git diff --cached --quiet || (git commit -m "haghgoo-news: update news" && git pull --rebase && git push)
