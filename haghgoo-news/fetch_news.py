@@ -5,9 +5,10 @@ import json, re, sys, urllib.request
 from html import unescape
 from html.parser import HTMLParser
 
-CHANNEL = "Drpharmacyonline"
+CHANNEL = "pharmatik12"
 LIMIT = 5          # posts shown in the box
 EXCERPT = 160      # characters of text after the title
+MIN_CHARS = 120    # skip very short posts (labels, greetings)
 
 class Parser(HTMLParser):
     def __init__(self):
@@ -43,7 +44,7 @@ class Parser(HTMLParser):
 SOURCE_HINTS = re.compile(r"@\w+|t\.me/|telegram\.me/|https?://|www\.|🆔|کانال|عضو شوید|join", re.I)
 
 # ads / promos: phone numbers or "call us" lines -> skip the whole post
-AD_HINTS = re.compile(r"(?:0|\+98|۰)9[\d۰-۹]{9}|[\d۰-۹]{3,4}[- ]?[\d۰-۹]{7,8}|تماس|تبلیغ|به ما بسپارید|سفارش|تخفیف|رپورتاژ|کد معرف|دعوت|ثبت‌نام|ثبت نام|هدیه|بلوبانک|ازکی")
+AD_HINTS = re.compile(r"(?:0|\+98|۰)9[\d۰-۹]{9}|[\d۰-۹]{3,4}[- ]?[\d۰-۹]{7,8}|تماس|تبلیغ|به ما بسپارید|سفارش|تخفیف|رپورتاژ|کد معرف|دعوت|ثبت‌نام|ثبت نام|هدیه|بلوبانک|ازکی|مصاحبه|رتبه برتر|رایگان|دانلود|کاریابی|استخدام|آزمون|کنکور|ثبت‌نام")
 # emojis and decorative symbols, for a calm look
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200d\u20E3]+")
 
@@ -78,12 +79,20 @@ def main():
         lines = clean(post["text"], p.channel_title)
         if not lines:
             continue                         # photo/video without caption
-        title = lines[0][:110]
+        while lines and len(lines[0]) < 8:  # drop stray numbers/short labels before the title
+            lines = lines[1:]
+        if len(" ".join(lines)) < MIN_CHARS:
+            continue                         # too short to be a useful item
+        title = lines[0]
         rest = " ".join(lines[1:])
+        body = lines[1:]
+        if len(title) > 90:                  # long first sentence: short title, keep full text in body
+            body = lines[:]
+            title = title[:90].rsplit(" ", 1)[0] + "…"
         rest = rest.strip()
         excerpt = (rest[:EXCERPT].rsplit(" ", 1)[0] + "…") if len(rest) > EXCERPT else rest
         items.append({"title": title, "excerpt": excerpt, "date": post["date"],
-                      "body": lines[1:]})   # full text, one paragraph per line
+                      "body": body})   # full text, one paragraph per line
         if len(items) >= LIMIT:
             break
     if not items:
